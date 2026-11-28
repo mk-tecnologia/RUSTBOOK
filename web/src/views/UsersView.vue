@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import GroupsView from './GroupsView.vue'
+import BaseDialog from '../components/ui/BaseDialog.vue'
 import UserDialog from '../components/users/UserDialog.vue'
 import type { userPayload } from '../utils/userEditor'
 import ErrorNotice from '../components/ui/ErrorNotice.vue'
+import { useUserGroups } from '../composables/useUserGroups'
 import { useAsyncTask } from '../composables/useAsyncTask'
 import * as abApi from '../api/addressBook'
 
+const route = useRoute()
+const router = useRouter()
 const users = ref<abApi.UserItem[]>([])
 const showEditor = ref(false)
 const editing = ref<abApi.UserItem>()
 const editorError = ref('')
-const { pending, error, run } = useAsyncTask()
+const task = useAsyncTask()
+const { pending, error, run } = task
+const { groups, showGroupModal, selectedUserForGroups, userGroups, openGroupModal, saveUserGroups } = useUserGroups(task)
 
 async function fetchUsers() {
   const res = await abApi.getUsers()
@@ -54,6 +62,12 @@ onMounted(loadUsers)
 
 <template>
   <div>
+    <nav aria-label="User management" class="flex flex-wrap gap-2 mb-6">
+      <button type="button" :aria-pressed="route.query.tab !== 'groups'" @click="router.replace({ path: '/users' })" class="px-4 py-2 rounded-lg border" :class="route.query.tab !== 'groups' ? 'bg-rd-primary text-white' : ''">Users</button>
+      <button type="button" :aria-pressed="route.query.tab === 'groups'" @click="router.replace({ path: '/users', query: { tab: 'groups' } })" class="px-4 py-2 rounded-lg border" :class="route.query.tab === 'groups' ? 'bg-rd-primary text-white' : ''">User groups</button>
+    </nav>
+    <GroupsView v-if="route.query.tab === 'groups'" />
+    <section v-else>
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-lg font-semibold text-gray-900 dark:text-rd-text">Users</h1>
       <button :disabled="pending"
@@ -109,6 +123,11 @@ onMounted(loadUsers)
                 <button :disabled="pending" type="button" :aria-label="`Edit user ${user.username}`" title="Edit user" @click="openEditor(user)" class="user-action text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"><svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16 4 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" /></svg></button>
                 <button :disabled="pending" type="button" :aria-label="`${user.status === 1 ? 'Disable' : 'Enable'} user ${user.username}`" :title="user.status === 1 ? 'Disable user' : 'Enable user'" @click="toggleStatus(user)" class="user-action" :class="user.status === 1 ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10' : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'"><svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 3v9m-5-7a8 8 0 1 0 10 0" /></svg></button>
                 <button :disabled="pending" type="button" :aria-label="`Delete user ${user.username}`" title="Delete user" @click="handleDelete(user.id, user.username)" class="user-action text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5" /></svg></button>
+                <button :disabled="pending" type="button" :aria-label="`Manage groups for ${user.username}`" title="Manage groups" @click="openGroupModal(user)" class="user-action text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-500/10">
+                  <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                </button>
               </div>
             </td>
           </tr>
@@ -118,6 +137,28 @@ onMounted(loadUsers)
         No users found
       </div>
     </div>
+
+    <BaseDialog v-if="showGroupModal" :title="`Manage groups for ${selectedUserForGroups?.username}`" :busy="pending" @close="showGroupModal = false">
+      <ErrorNotice :message="error" />
+      <form @submit.prevent="saveUserGroups">
+        <fieldset :disabled="pending" class="mb-4">
+          <legend class="text-sm mb-2">Select groups for this user:</legend>
+          <p v-if="!groups.length" class="text-sm text-gray-500">No user groups available. Create a group in the User groups tab.</p>
+          <div class="space-y-2 max-h-60 overflow-y-auto">
+            <label v-for="group in groups" :key="group.id" class="flex items-start gap-2 text-sm break-all">
+              <input v-model="userGroups" type="checkbox" :value="group.id" class="mt-1 shrink-0" />
+              {{ group.name }}
+            </label>
+          </div>
+        </fieldset>
+        <p class="text-xs text-gray-500 mb-4">Group membership grants access to resources shared with those groups. Clearing all selections removes all group memberships.</p>
+        <div class="flex flex-wrap justify-end gap-3">
+          <button :disabled="pending" type="button" @click="showGroupModal = false" class="px-4 py-2 text-sm rounded-lg border">Cancel</button>
+          <button :disabled="pending" type="submit" class="px-4 py-2 text-sm rounded-lg bg-rd-primary text-white disabled:opacity-40">{{ pending ? 'Saving…' : 'Save Groups' }}</button>
+        </div>
+      </form>
+    </BaseDialog>
+    </section>
   </div>
 </template>
 

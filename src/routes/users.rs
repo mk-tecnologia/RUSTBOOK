@@ -3,6 +3,7 @@ use axum::{
     routing::{get, put},
     Json, Router,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::auth::middleware::AuthUser;
@@ -15,6 +16,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/users", get(list_users).post(create_user))
         .route("/api/users/{id}", put(update_user).delete(delete_user))
+        .route("/api/users/{id}/groups", get(get_user_groups).put(update_user_groups))
 }
 
 fn require_admin(claims: &crate::auth::jwt::Claims) -> Result<(), ApiError> {
@@ -197,6 +199,95 @@ async fn delete_user(
         .await?;
 
     Ok(Json(json!({})))
+}
+
+// Função para obter grupos de um usuário específico
+async fn get_user_groups(
+    State(state): State<AppState>,
+    AuthUser(claims): AuthUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    require_admin(&claims)?;
+
+    // Verificar se o usuário existe
+    let user_exists: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+
+    if user_exists.is_none() {
+        return Err(ApiError::NotFound("User not found".into()));
+    }
+
+    // Buscar grupos associados ao usuário
+    let groups: Vec<GroupUser> = sqlx::query_as(
+        "SELECT g.id, g.name FROM groups g
+         JOIN user_groups ug ON g.id = ug.group_id
+         WHERE ug.user_id = ? ORDER BY g.id",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await?;
+
+    Ok(Json(json!({ "data": groups })))
+}
+
+// Função para atualizar grupos de um usuário específico
+async fn update_user_groups(
+    State(state): State<AppState>,
+    AuthUser(claims): AuthUser,
+    Path(id): Path<i64>,
+    Json(req): Json<UserGroupsRequest>,
+) -> Result<Json<Value>, ApiError> {
+    require_admin(&claims)?;
+
+    // Acquire the write lock before validating the replacement snapshot.
+    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id = ?")
+        .bind(id).fetch_optional(&mut *tx).await?;
+    if exists.is_none() {
+        return Err(ApiError::NotFound("User not found".into()));
+    }
+    let group_ids: std::collections::BTreeSet<i64> = req.group_ids.into_iter().collect();
+    for group_id in &group_ids {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM groups WHERE id = ?")
+            .bind(group_id).fetch_optional(&mut *tx).await?;
+        if exists.is_none() {
+            return Err(ApiError::BadRequest(format!("Unknown group: {group_id}")));
+        }
+    }
+
+    // Remover todas as associações existentes
+    sqlx::query("DELETE FROM user_groups WHERE user_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+
+    // Adicionar novas associações
+    for group_id in &group_ids {
+        sqlx::query("INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)")
+            .bind(id)
+            .bind(group_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    tx.commit().await?;
+
+    Ok(Json(json!({})))
+}
+
+// Estrutura para requisição de grupos
+#[derive(Debug, Deserialize)]
+pub struct UserGroupsRequest {
+    pub group_ids: Vec<i64>,
+}
+
+// Estrutura para resposta de grupos de usuário
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct GroupUser {
+    pub id: i64,
+    pub name: String,
 }
 
 fn validate_password(password: &str) -> Result<(), ApiError> {

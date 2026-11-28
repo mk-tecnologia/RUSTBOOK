@@ -7,6 +7,17 @@ manifesto upstream é `0.1.0`; não são inventadas releases anteriores do upstr
 
 Sem alterações pendentes.
 
+## [0.8.0] - 2026-11-28
+
+- Gerenciamento de grupos centralizado na página de usuários, com abas e
+  redirecionamento compatível do endereço `/groups`.
+- Associação de usuários a grupos restrita a administradores, com validação de
+  IDs, eliminação de duplicados e substituição atômica em transação.
+- Modal acessível para associações, com erros visíveis, bloqueio de operações
+  simultâneas e preservação das seleções em caso de falha.
+- Testes de regressão para carregamento, concorrência, salvamento, navegação,
+  permissões e integridade das associações. Sem novas migrações de banco.
+
 ## [0.7.2] - 2026-11-23
 
 - Atalhos contextuais nas pendências do dashboard, abrindo e focando o campo ou
