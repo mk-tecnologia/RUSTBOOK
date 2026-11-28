@@ -16,7 +16,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/users", get(list_users).post(create_user))
         .route("/api/users/{id}", put(update_user).delete(delete_user))
-        .route("/api/users/{id}/groups", get(get_user_groups).put(update_user_groups))
+        .route(
+            "/api/users/{id}/groups",
+            get(get_user_groups).put(update_user_groups),
+        )
 }
 
 fn require_admin(claims: &crate::auth::jwt::Claims) -> Result<(), ApiError> {
@@ -244,14 +247,18 @@ async fn update_user_groups(
     // Acquire the write lock before validating the replacement snapshot.
     let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
     let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id = ?")
-        .bind(id).fetch_optional(&mut *tx).await?;
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
     if exists.is_none() {
         return Err(ApiError::NotFound("User not found".into()));
     }
     let group_ids: std::collections::BTreeSet<i64> = req.group_ids.into_iter().collect();
     for group_id in &group_ids {
         let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM groups WHERE id = ?")
-            .bind(group_id).fetch_optional(&mut *tx).await?;
+            .bind(group_id)
+            .fetch_optional(&mut *tx)
+            .await?;
         if exists.is_none() {
             return Err(ApiError::BadRequest(format!("Unknown group: {group_id}")));
         }
