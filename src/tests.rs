@@ -2028,23 +2028,92 @@ async fn server_panel_applies_only_saved_relay_through_restricted_agent_protocol
 async fn user_memberships_require_admin_and_replace_atomically() {
     let f = Fixture::new().await;
     sqlx::query("INSERT INTO groups(id,name) VALUES (1,'Support'),(2,'Operations')")
-        .execute(&f.db).await.unwrap();
+        .execute(&f.db)
+        .await
+        .unwrap();
     for method in ["GET", "PUT"] {
-        let body = if method == "PUT" { json!({"group_ids":[1]}) } else { Value::Null };
-        assert_eq!(f.call(method, "/api/users/2/groups", "", body.clone()).await.0, StatusCode::UNAUTHORIZED);
-        assert_eq!(f.call(method, "/api/users/2/groups", &f.member, body.clone()).await.0, StatusCode::FORBIDDEN);
-        assert_eq!(f.call(method, "/api/users/999/groups", &f.admin, body).await.0, StatusCode::NOT_FOUND);
+        let body = if method == "PUT" {
+            json!({"group_ids":[1]})
+        } else {
+            Value::Null
+        };
+        assert_eq!(
+            f.call(method, "/api/users/2/groups", "", body.clone())
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            f.call(method, "/api/users/2/groups", &f.member, body.clone())
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            f.call(method, "/api/users/999/groups", &f.admin, body)
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
     }
-    assert_eq!(f.call("PUT", "/api/users/2/groups", &f.admin, json!({"group_ids":[1,1]})).await.0, StatusCode::OK);
-    let (_, initial) = f.call("GET", "/api/users/2/groups", &f.admin, Value::Null).await;
+    assert_eq!(
+        f.call(
+            "PUT",
+            "/api/users/2/groups",
+            &f.admin,
+            json!({"group_ids":[1,1]})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (_, initial) = f
+        .call("GET", "/api/users/2/groups", &f.admin, Value::Null)
+        .await;
     assert_eq!(initial["data"], json!([{"id":1,"name":"Support"}]));
-    assert_eq!(f.call("PUT", "/api/users/2/groups", &f.admin, json!({"group_ids":[2,999]})).await.0, StatusCode::BAD_REQUEST);
-    let (_, preserved) = f.call("GET", "/api/users/2/groups", &f.admin, Value::Null).await;
+    assert_eq!(
+        f.call(
+            "PUT",
+            "/api/users/2/groups",
+            &f.admin,
+            json!({"group_ids":[2,999]})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let (_, preserved) = f
+        .call("GET", "/api/users/2/groups", &f.admin, Value::Null)
+        .await;
     assert_eq!(initial, preserved);
-    assert_eq!(f.call("PUT", "/api/users/2/groups", &f.admin, json!({"group_ids":[2]})).await.0, StatusCode::OK);
-    let (_, replaced) = f.call("GET", "/api/users/2/groups", &f.admin, Value::Null).await;
+    assert_eq!(
+        f.call(
+            "PUT",
+            "/api/users/2/groups",
+            &f.admin,
+            json!({"group_ids":[2]})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (_, replaced) = f
+        .call("GET", "/api/users/2/groups", &f.admin, Value::Null)
+        .await;
     assert_eq!(replaced["data"], json!([{"id":2,"name":"Operations"}]));
-    assert_eq!(f.call("PUT", "/api/users/2/groups", &f.admin, json!({"group_ids":[]})).await.0, StatusCode::OK);
-    let (_, empty) = f.call("GET", "/api/users/2/groups", &f.admin, Value::Null).await;
+    assert_eq!(
+        f.call(
+            "PUT",
+            "/api/users/2/groups",
+            &f.admin,
+            json!({"group_ids":[]})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (_, empty) = f
+        .call("GET", "/api/users/2/groups", &f.admin, Value::Null)
+        .await;
     assert_eq!(empty["data"], json!([]));
 }
