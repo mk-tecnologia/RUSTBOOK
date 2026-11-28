@@ -156,6 +156,11 @@ export interface GroupItem {
   created_at: string
 }
 
+export interface UserGroupItem {
+  id: number
+  name: string
+}
+
 export function getUsers(): Promise<{ data: UserItem[]; total: number }> {
   return api('/api/users')
 }
@@ -186,4 +191,16 @@ export function updateGroup(id: number, data: Record<string, unknown>): Promise<
 
 export function deleteGroup(id: number): Promise<void> {
   return api(`/api/groups/${id}`, { method: 'DELETE' })
+}
+
+// User Groups APIs
+export function getUserGroups(id: number): Promise<{ data: UserGroupItem[] }> {
+  return api(`/api/users/${id}/groups`)
+}
+
+export function updateUserGroups(id: number, groupIds: number[]): Promise<void> {
+  return api(`/api/users/${id}/groups`, {
+    method: 'PUT',
+    body: JSON.stringify({ group_ids: groupIds })
+  })
 }

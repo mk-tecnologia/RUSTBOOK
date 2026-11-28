@@ -15,7 +15,6 @@ const navItems = computed(() => {
   if (auth.isAdmin) {
     items.push(
       { name: 'Users', path: '/users', icon: 'users' },
-      { name: 'User groups', path: '/groups', icon: 'folder' },
       { name: 'Audit Log', path: '/audit-log', icon: 'list' },
       { name: 'Server settings', path: '/server-settings', icon: 'server' },
     )

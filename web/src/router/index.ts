@@ -35,7 +35,7 @@ const router = createRouter({
         {
           path: 'groups',
           name: 'groups',
-          component: () => import('../views/GroupsView.vue'),
+          redirect: { path: '/users', query: { tab: 'groups' } },
           meta: { admin: true },
         },
         {
