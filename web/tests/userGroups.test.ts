@@ -68,6 +68,12 @@ test('centralized page renders users and groups as separate navigable sections',
     const app = createSSRApp(Users); app.use(router)
     const html = await renderToString(app)
     assert.ok(html.includes('aria-label="User management"'))
+    assert.equal((html.match(/<h1\b/g) || []).length, 1)
+    assert.equal((html.match(/aria-current="page"/g) || []).length, 1)
+    const nav = html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)?.[0] || ''
+    assert.equal((nav.match(/<a\b/g) || []).length, 2)
+    assert.ok(!nav.includes('<button'))
+    assert.ok(nav.includes('management-tab-active'))
     assert.ok(html.includes(expected))
     assert.ok(!html.includes(absent))
     assert.ok(html.includes('overflow-x-auto'))

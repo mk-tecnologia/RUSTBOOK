@@ -7,6 +7,11 @@ manifesto upstream é `0.1.0`; não são inventadas releases anteriores do upstr
 
 Sem alterações pendentes.
 
+## [0.8.1] - 2026-11-29
+
+- Navegação de usuários e grupos com abas em linha e indicador da seção ativa,
+  título único de página e espaçamento conforme o guia de layout.
+
 ## [0.8.0] - 2026-11-28
 
 - Gerenciamento de grupos centralizado na página de usuários, com abas e
