@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import GroupsView from './GroupsView.vue'
 import BaseDialog from '../components/ui/BaseDialog.vue'
 import UserDialog from '../components/users/UserDialog.vue'
@@ -11,7 +11,6 @@ import { useAsyncTask } from '../composables/useAsyncTask'
 import * as abApi from '../api/addressBook'
 
 const route = useRoute()
-const router = useRouter()
 const users = ref<abApi.UserItem[]>([])
 const showEditor = ref(false)
 const editing = ref<abApi.UserItem>()
@@ -62,14 +61,21 @@ onMounted(loadUsers)
 
 <template>
   <div>
-    <nav aria-label="User management" class="flex flex-wrap gap-2 mb-6">
-      <button type="button" :aria-pressed="route.query.tab !== 'groups'" @click="router.replace({ path: '/users' })" class="px-4 py-2 rounded-lg border" :class="route.query.tab !== 'groups' ? 'bg-rd-primary text-white' : ''">Users</button>
-      <button type="button" :aria-pressed="route.query.tab === 'groups'" @click="router.replace({ path: '/users', query: { tab: 'groups' } })" class="px-4 py-2 rounded-lg border" :class="route.query.tab === 'groups' ? 'bg-rd-primary text-white' : ''">User groups</button>
+    <header class="mb-6">
+      <h1 class="text-xl font-semibold tracking-tight text-gray-900 dark:text-rd-text">Users</h1>
+      <p class="mt-1 text-sm text-gray-500 dark:text-rd-text-secondary">Manage user accounts and group access permissions.</p>
+    </header>
+
+    <nav aria-label="User management" class="mb-6 border-b border-gray-200 dark:border-rd-border">
+      <div class="flex gap-6">
+        <RouterLink to="/users" :aria-current="route.query.tab !== 'groups' ? 'page' : undefined" class="management-tab" :class="route.query.tab !== 'groups' ? 'management-tab-active' : 'management-tab-inactive'">User accounts</RouterLink>
+        <RouterLink :to="{ path: '/users', query: { tab: 'groups' } }" :aria-current="route.query.tab === 'groups' ? 'page' : undefined" class="management-tab" :class="route.query.tab === 'groups' ? 'management-tab-active' : 'management-tab-inactive'">User groups</RouterLink>
+      </div>
     </nav>
     <GroupsView v-if="route.query.tab === 'groups'" />
-    <section v-else>
-    <div class="flex items-center justify-between mb-6">
-      <h1 class="text-lg font-semibold text-gray-900 dark:text-rd-text">Users</h1>
+    <section v-else aria-label="User accounts">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="text-sm font-semibold text-gray-900 dark:text-rd-text">User accounts</h2>
       <button :disabled="pending"
         @click="openEditor()"
         class="px-4 py-2 text-sm rounded-lg bg-rd-primary hover:bg-rd-primary-hover text-white font-medium transition-colors flex items-center gap-2"
@@ -164,6 +170,15 @@ onMounted(loadUsers)
 
 <style scoped>
 @reference "../style.css";
+.management-tab {
+  @apply -mb-px inline-flex items-center border-b-2 px-1 pb-3 pt-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rd-primary motion-reduce:transition-none;
+}
+.management-tab-active {
+  @apply border-rd-primary text-rd-primary;
+}
+.management-tab-inactive {
+  @apply border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-900 dark:text-rd-text-secondary dark:hover:border-rd-border dark:hover:text-rd-text;
+}
 .user-action {
   @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none;
 }

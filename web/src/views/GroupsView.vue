@@ -40,8 +40,8 @@ onMounted(loadGroups)
 
 <template>
   <div>
-    <div class="flex items-center justify-between mb-6">
-      <h1 class="text-lg font-semibold text-gray-900 dark:text-rd-text">User groups</h1>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="text-sm font-semibold text-gray-900 dark:text-rd-text">User groups</h2>
       <button :disabled="pending"
         @click="showAdd = true"
         class="px-4 py-2 text-sm rounded-lg bg-rd-primary hover:bg-rd-primary-hover text-white font-medium transition-colors flex items-center gap-2"
